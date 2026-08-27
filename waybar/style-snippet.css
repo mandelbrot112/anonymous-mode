@@ -1,0 +1,25 @@
+/* Ausschnitt für ~/.config/waybar/style.css */
+
+#custom-hackermode {
+    padding: 0 8px;
+    font-weight: bold;
+}
+
+#custom-hackermode.on {
+    color: #00ff66;
+}
+
+#custom-hackermode.off {
+    color: #ff5555;
+}
+
+/* Während des Umschaltens (root-Helfer läuft): Button wirkt "gedrückt"
+   (inset-Schatten + hinterlegte Fläche) und zeigt einen Ladebalken statt
+   des [HACK]-Textes, bis hacker-mode fertig geladen/entladen hat. */
+#custom-hackermode.activating,
+#custom-hackermode.deactivating {
+    color: #ffaa00;
+    background-color: rgba(255, 170, 0, 0.15);
+    box-shadow: inset 0 0 4px 1px rgba(255, 170, 0, 0.6);
+    border-radius: 4px;
+}

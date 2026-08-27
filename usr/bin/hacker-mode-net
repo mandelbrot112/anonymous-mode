@@ -1,0 +1,211 @@
+#!/usr/bin/env bash
+# /usr/bin/hacker-mode-net
+#
+# Root-Hilfsskript für Hacker Mode: MAC-Spoofing + transparentes
+# Tor-Routing über eine eigene, isolierte Tor-Instanz.
+#
+# Wird NICHT direkt vom Nutzer aufgerufen, sondern über
+# `sudo /usr/bin/hacker-mode-net enable|disable` aus
+# /usr/bin/hacker-mode heraus (siehe /etc/sudoers.d/hacker-mode).
+#
+# Nimmt bewusst genau EIN Argument ohne Parameter entgegen (enable |
+# disable | status) -- alle variablen Werte (Interface, Ports) kommen aus
+# /etc/hacker-mode/hacker-mode.conf. So bleibt die sudoers-Regel simpel
+# und braucht keine Argument-Wildcards.
+
+set -euo pipefail
+
+. /usr/lib/hacker-mode/common.sh
+hm_load_config
+
+[[ $EUID -eq 0 ]] || hm_die "muss als root laufen (via sudo)"
+
+for bin in ip macchanger iptables curl; do
+    command -v "$bin" &>/dev/null || hm_die "benötigtes Programm '$bin' ist nicht installiert"
+done
+id tor &>/dev/null || hm_die "Systembenutzer 'tor' fehlt (Paket 'tor' installiert?)"
+
+NON_TOR_NETS=(127.0.0.0/8 10.0.0.0/8 172.16.0.0/12 192.168.0.0/16 169.254.0.0/16)
+TORRC="/etc/hacker-mode/torrc.hackermode"
+TOR_DATA_DIR="$STATE_DIR/tor-data"
+TOR_PID_FILE="$RUN_DIR/tor.pid"
+APPLIED_FLAG="$RUN_DIR/iptables_applied"
+
+# --- Rollback-Buchführung -------------------------------------------------
+MAC_CHANGED=0
+TOR_STARTED=0
+IPT_APPLIED=0
+
+net_rollback() {
+    local msg="${1:-unbekannter Fehler}"
+    trap - ERR
+    hm_log "Rollback wird ausgeführt: $msg"
+    [[ $IPT_APPLIED -eq 1 ]] && remove_iptables_rules
+    [[ $TOR_STARTED -eq 1 ]] && stop_tor
+    [[ $MAC_CHANGED -eq 1 ]] && restore_mac
+    hm_write_net_status "off" "" "false"
+    hm_notify_bar
+    hm_die "Aktivierung fehlgeschlagen und zurückgerollt: $msg"
+}
+
+wait_for_iface_up() {
+    local tries=10
+    while (( tries-- > 0 )); do
+        ip link show "$IFACE" up &>/dev/null && return 0
+        sleep 1
+    done
+    return 1
+}
+
+spoof_mac() {
+    ip link set "$IFACE" down
+    macchanger -r "$IFACE"
+    ip link set "$IFACE" up
+    wait_for_iface_up || hm_die "Interface $IFACE kam nach MAC-Spoof nicht wieder hoch"
+    if command -v nmcli &>/dev/null; then
+        nmcli device connect "$IFACE" &>/dev/null || true
+    fi
+    MAC_CHANGED=1
+}
+
+restore_mac() {
+    ip link set "$IFACE" down || true
+    macchanger -p "$IFACE" || true
+    ip link set "$IFACE" up || true
+    if command -v nmcli &>/dev/null; then
+        nmcli device connect "$IFACE" &>/dev/null || true
+    fi
+}
+
+start_tor() {
+    install -d -m 700 -o tor -g tor "$TOR_DATA_DIR"
+    install -d -m 755 "$RUN_DIR"
+
+    su -s /bin/sh tor -c \
+        "tor -f '$TORRC' --RunAsDaemon 1 --DataDirectory '$TOR_DATA_DIR' --PidFile '$TOR_PID_FILE'" \
+        || return 1
+    TOR_STARTED=1
+
+    local tries=15 total=15 done_tries
+    while (( tries-- > 0 )); do
+        if curl --socks5-hostname 127.0.0.1:"$TOR_SOCKS_PORT" --max-time 5 -s \
+                https://check.torproject.org/api/ip 2>/dev/null | grep -q '"IsTor":true'; then
+            return 0
+        fi
+        done_tries=$(( total - tries ))
+        hm_write_progress $(( 25 + done_tries * 40 / total )) "Tor-Bootstrap läuft ($done_tries/$total)..."
+        hm_notify_bar
+        sleep 2
+    done
+    return 1
+}
+
+stop_tor() {
+    if [[ -f "$TOR_PID_FILE" ]]; then
+        kill "$(cat "$TOR_PID_FILE")" 2>/dev/null || true
+        rm -f "$TOR_PID_FILE"
+    fi
+}
+
+apply_iptables_rules() {
+    # Defensiv: evtl. Reste eines abgebrochenen vorherigen Laufs entfernen.
+    remove_iptables_rules
+    IPT_APPLIED=1
+    touch "$APPLIED_FLAG"
+
+    local tor_uid
+    tor_uid="$(id -u tor)"
+
+    iptables -t nat -N HACKERMODE
+    iptables -t nat -A HACKERMODE -m owner --uid-owner "$tor_uid" -j RETURN
+    iptables -t nat -A HACKERMODE -p udp --dport 53 -j REDIRECT --to-ports "$TOR_DNS_PORT"
+    for net in "${NON_TOR_NETS[@]}"; do
+        iptables -t nat -A HACKERMODE -d "$net" -j RETURN
+    done
+    iptables -t nat -A HACKERMODE -p tcp --syn -j REDIRECT --to-ports "$TOR_TRANS_PORT"
+    iptables -t nat -A OUTPUT -j HACKERMODE
+
+    # Filter-Regeln verhindern DNS-/Traffic-Leaks außerhalb von Tor.
+    iptables -N HACKERMODE_FILTER
+    iptables -A HACKERMODE_FILTER -m owner --uid-owner "$tor_uid" -j ACCEPT
+    iptables -A HACKERMODE_FILTER -o lo -j ACCEPT
+    for net in "${NON_TOR_NETS[@]}"; do
+        iptables -A HACKERMODE_FILTER -d "$net" -j ACCEPT
+    done
+    iptables -A HACKERMODE_FILTER -j REJECT
+    iptables -A OUTPUT -j HACKERMODE_FILTER
+}
+
+remove_iptables_rules() {
+    iptables -D OUTPUT -j HACKERMODE_FILTER 2>/dev/null || true
+    iptables -F HACKERMODE_FILTER 2>/dev/null || true
+    iptables -X HACKERMODE_FILTER 2>/dev/null || true
+
+    iptables -t nat -D OUTPUT -j HACKERMODE 2>/dev/null || true
+    iptables -t nat -F HACKERMODE 2>/dev/null || true
+    iptables -t nat -X HACKERMODE 2>/dev/null || true
+
+    rm -f "$APPLIED_FLAG"
+}
+
+net_enable() {
+    [[ -f "$APPLIED_FLAG" ]] && hm_die "Hacker Mode ist laut Status bereits aktiv"
+    [[ -n "$IFACE" ]] || hm_die "Konnte kein Netzwerk-Interface bestimmen (IFACE=auto fehlgeschlagen)"
+
+    trap 'net_rollback "unerwarteter Fehler"' ERR
+
+    hm_write_progress 5 "Ändere MAC-Adresse..."
+    hm_notify_bar
+    spoof_mac
+
+    hm_write_progress 25 "Starte Tor..."
+    hm_notify_bar
+    start_tor || net_rollback "Tor-Bootstrap fehlgeschlagen (Timeout)"
+
+    hm_write_progress 70 "Setze iptables-Regeln..."
+    hm_notify_bar
+    apply_iptables_rules
+
+    hm_write_progress 90 "Verifiziere Tor-Routing..."
+    hm_notify_bar
+    # Nach dem Umbiegen des Traffics erneut verifizieren, dass wirklich
+    # alles über Tor läuft, bevor wir Erfolg melden.
+    if ! curl --max-time 8 -s https://check.torproject.org/api/ip 2>/dev/null | grep -q '"IsTor":true'; then
+        net_rollback "Transparentes Routing über Tor konnte nicht verifiziert werden"
+    fi
+
+    trap - ERR
+    local mac
+    mac="$(cat /sys/class/net/"$IFACE"/address)"
+    hm_write_progress 100 "aktiv"
+    hm_write_net_status "on" "$mac" "true"
+    hm_notify_bar
+    hm_log "Hacker Mode aktiviert (Interface=$IFACE, MAC=$mac)"
+}
+
+net_disable() {
+    trap - ERR
+    hm_write_progress 10 "Entferne iptables-Regeln..."
+    hm_notify_bar
+    [[ -f "$APPLIED_FLAG" ]] && remove_iptables_rules
+
+    hm_write_progress 40 "Stoppe Tor..."
+    hm_notify_bar
+    stop_tor
+
+    hm_write_progress 75 "Setze MAC-Adresse zurück..."
+    hm_notify_bar
+    restore_mac
+
+    hm_write_progress 100 "inaktiv"
+    hm_write_net_status "off" "" "false"
+    hm_notify_bar
+    hm_log "Hacker Mode deaktiviert"
+}
+
+case "${1:-}" in
+    enable)  net_enable ;;
+    disable) net_disable ;;
+    status)  hm_read_net_status ;;
+    *) hm_die "Verwendung: hacker-mode-net {enable|disable|status}" ;;
+esac

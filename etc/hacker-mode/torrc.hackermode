@@ -1,0 +1,18 @@
+# /etc/hacker-mode/torrc.hackermode
+#
+# Konfiguration für eine EIGENE, isolierte Tor-Instanz, die nur für
+# Hacker Mode läuft (unabhängig von einem evtl. bereits laufenden
+# System-tor.service / Tor Browser). DataDirectory, PidFile und
+# RunAsDaemon werden von hacker-mode-net als CLI-Argumente übergeben.
+#
+# Ports müssen zu /etc/hacker-mode/hacker-mode.conf passen.
+
+SocksPort 9050
+TransPort 9040
+DNSPort 5353
+
+VirtualAddrNetworkIPv4 10.192.0.0/10
+AutomapHostsOnResolve 1
+AutomapHostsSuffixes .exit,.onion
+
+Log notice syslog

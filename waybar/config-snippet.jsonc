@@ -1,0 +1,14 @@
+// Ausschnitt für ~/.config/waybar/config
+// In "modules-right" (oder -left/-center) den Modulnamen "custom/hackermode"
+// eintragen und diesen Block ergänzen.
+
+"custom/hackermode": {
+    "exec": "hacker-mode status waybar",
+    "return-type": "json",
+    "interval": 5,
+    "on-click": "hacker-mode toggle",
+    // Ermöglicht sofortiges Neuzeichnen nach Klick statt auf "interval"
+    // zu warten -- hacker-mode sendet dieses Signal selbst (siehe
+    // usr/bin/hacker-mode: notify_bar()).
+    "signal": 8
+}

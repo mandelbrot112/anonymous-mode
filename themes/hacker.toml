@@ -1,0 +1,32 @@
+# ~/.config/alacritty/themes/hacker.toml
+# Matrix-Style Hacker-Theme. Wird von `hacker-mode` beim Aktivieren nach
+# ~/.config/alacritty/theme.toml kopiert (siehe README.md, "import"-Zeile
+# muss einmalig in deiner alacritty.toml stehen).
+
+[colors.primary]
+background = "#000000"
+foreground = "#00ff41"
+
+[colors.cursor]
+text   = "#000000"
+cursor = "#00ff41"
+
+[colors.normal]
+black   = "#000000"
+red     = "#ff0000"
+green   = "#00ff41"
+yellow  = "#00ff41"
+blue    = "#008f11"
+magenta = "#00ff41"
+cyan    = "#00ff41"
+white   = "#00ff41"
+
+[colors.bright]
+black   = "#003b00"
+red     = "#ff0000"
+green   = "#00ff41"
+yellow  = "#00ff41"
+blue    = "#008f11"
+magenta = "#00ff41"
+cyan    = "#00ff41"
+white   = "#00ff41"

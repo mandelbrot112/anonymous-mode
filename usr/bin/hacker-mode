@@ -1,0 +1,198 @@
+#!/usr/bin/env bash
+# /usr/bin/hacker-mode
+#
+# Nutzer-CLI für Hacker Mode: Toggle, Statusausgabe für Waybar/Polybar,
+# Theme-Switch (GTK + Terminal) und Start des Dashboard-Terminals.
+# Netzwerkkritische Schritte (MAC-Spoofing, Tor/iptables) werden über
+# `sudo hacker-mode-net` an das root-Helferskript delegiert
+# (siehe /etc/sudoers.d/hacker-mode für die passwortlose Freigabe).
+
+set -euo pipefail
+
+. /usr/lib/hacker-mode/common.sh
+hm_load_config
+
+USER_CACHE_DIR="$HOME/.cache/hacker-mode"
+install -d -m 700 "$USER_CACHE_DIR"
+
+NET_HELPER="/usr/bin/hacker-mode-net"
+DASHBOARD="/usr/share/hacker-mode/dashboard.sh"
+# Markiert, dass gerade ein Toggle läuft ("activating"/"deactivating"), damit
+# die Bar den Button sofort "gedrückt" zeigen kann, noch bevor der root-
+# Helfer (der den eigentlichen Fortschritt in progress.json schreibt) fertig
+# ist. Wird bei jedem Skriptende (Erfolg wie Fehler) per EXIT-Trap entfernt.
+ACTION_FILE="$USER_CACHE_DIR/action"
+
+current_state() {
+    local json
+    json="$(hm_read_net_status)"
+    if grep -q '"state": *"on"' <<<"$json"; then
+        echo on
+    else
+        echo off
+    fi
+}
+
+apply_theme() {
+    local mode="$1"  # hacker | normal
+    local gtk_theme="$GTK_THEME_NORMAL"
+    [[ "$mode" == hacker ]] && gtk_theme="$GTK_THEME_HACKER"
+
+    if command -v gsettings &>/dev/null; then
+        gsettings set org.gnome.desktop.interface gtk-theme "$gtk_theme" 2>/dev/null || true
+    fi
+
+    case "$TERMINAL" in
+        alacritty)
+            local theme_file="$ALACRITTY_CFG_DIR/themes/${mode}.toml"
+            local target="$ALACRITTY_CFG_DIR/theme.toml"
+            if [[ -f "$theme_file" ]]; then
+                cp -f "$theme_file" "$target"
+            fi
+            ;;
+        kitty)
+            local theme_file="$HOME/.config/kitty/themes/${mode}.conf"
+            if [[ -f "$theme_file" ]] && command -v kitty &>/dev/null; then
+                kitty @ set-colors --all --configure-all "$theme_file" 2>/dev/null || true
+            fi
+            ;;
+    esac
+}
+
+launch_dashboard() {
+    case "$TERMINAL" in
+        alacritty) setsid alacritty -e "$DASHBOARD" >/dev/null 2>&1 & disown ;;
+        kitty)     setsid kitty -e "$DASHBOARD" >/dev/null 2>&1 & disown ;;
+        *) hm_log "Unbekanntes TERMINAL='$TERMINAL', überspringe Dashboard-Fenster" ;;
+    esac
+}
+
+cmd_on() {
+    if [[ "$(current_state)" == "on" ]]; then
+        hm_log "bereits aktiv"
+        return 0
+    fi
+    hm_log "aktiviere Hacker Mode..."
+    # Sofort "gedrückt" anzeigen, noch bevor sudo/der root-Helfer überhaupt
+    # läuft; ACTION_FILE wird beim Skriptende (Erfolg oder Fehler/Rollback)
+    # automatisch wieder entfernt.
+    echo "activating" > "$ACTION_FILE"
+    hm_notify_bar
+    trap 'rm -f "$ACTION_FILE"; hm_notify_bar' EXIT
+
+    sudo "$NET_HELPER" enable
+    apply_theme hacker
+    launch_dashboard
+}
+
+cmd_off() {
+    if [[ "$(current_state)" == "off" ]]; then
+        hm_log "bereits inaktiv"
+        return 0
+    fi
+    hm_log "deaktiviere Hacker Mode..."
+    echo "deactivating" > "$ACTION_FILE"
+    hm_notify_bar
+    trap 'rm -f "$ACTION_FILE"; hm_notify_bar' EXIT
+
+    sudo "$NET_HELPER" disable
+    apply_theme normal
+}
+
+cmd_toggle() {
+    if [[ "$(current_state)" == "on" ]]; then
+        cmd_off
+    else
+        cmd_on
+    fi
+}
+
+# Baut einen Blockzeichen-Ladebalken ("████░░░░░░") aus einem Prozentwert.
+progress_bar() {
+    local percent="${1:-0}" width=10 filled empty
+    filled=$(( percent * width / 100 ))
+    (( filled < 0 )) && filled=0
+    (( filled > width )) && filled=$width
+    empty=$(( width - filled ))
+    printf '%*s' "$filled" '' | tr ' ' '█'
+    printf '%*s' "$empty" '' | tr ' ' '░'
+}
+
+# Solange ACTION_FILE existiert, läuft gerade ein Toggle (root-Helfer aktiv):
+# Button zeigt "gedrückt" (eigene CSS-Klasse) + Ladebalken aus progress.json,
+# statt des normalen [HACK]-Texts.
+status_busy() {
+    local fmt="$1" action="$2"
+    local pjson percent label bar verb
+    pjson="$(hm_read_progress)"
+    percent="$(grep -oP '"percent": *\K[0-9]+' <<<"$pjson")"
+    label="$(grep -oP '"label": *"\K[^"]*' <<<"$pjson")"
+    percent="${percent:-0}"
+    bar="$(progress_bar "$percent")"
+    [[ "$action" == "activating" ]] && verb="AKTIVIERE" || verb="DEAKTIVIERE"
+
+    case "$fmt" in
+        waybar)
+            printf '{"text":"[%s %s%%]","class":"%s","tooltip":"%s: %s%%\\n%s"}\n' \
+                "$bar" "$percent" "$action" "$verb" "$percent" "${label:-...}"
+            ;;
+        polybar)
+            printf '%%{F#ffaa00}[%s %s %s%%]%%{F-}\n' "$verb" "$bar" "$percent"
+            ;;
+        plain)
+            echo "[$verb $bar $percent%]"
+            ;;
+        *)
+            hm_die "Unbekanntes Format '$fmt' (waybar|polybar|plain)"
+            ;;
+    esac
+}
+
+cmd_status() {
+    local fmt="${1:-waybar}"
+    local json state mac action
+
+    if [[ -f "$ACTION_FILE" ]]; then
+        action="$(<"$ACTION_FILE")"
+        status_busy "$fmt" "$action"
+        return 0
+    fi
+
+    json="$(hm_read_net_status)"
+    state="$(grep -oP '"state": *"\K[a-z]+' <<<"$json")"
+    mac="$(grep -oP '"mac": *"\K[^"]*' <<<"$json")"
+
+    case "$fmt" in
+        waybar)
+            if [[ "$state" == "on" ]]; then
+                printf '{"text":"[HACK]","class":"on","tooltip":"Hacker Mode AKTIV\\nTor: aktiv\\nMAC: %s"}\n' "$mac"
+            else
+                printf '{"text":"[HACK]","class":"off","tooltip":"Hacker Mode inaktiv (Klick zum Aktivieren)"}\n'
+            fi
+            ;;
+        polybar)
+            if [[ "$state" == "on" ]]; then
+                printf '%%{F#00ff66}[HACK]%%{F-}\n'
+            else
+                printf '%%{F#ff5555}[HACK]%%{F-}\n'
+            fi
+            ;;
+        plain)
+            [[ "$state" == "on" ]] && echo "[HACK]" || echo "[hack]"
+            ;;
+        *)
+            hm_die "Unbekanntes Format '$fmt' (waybar|polybar|plain)"
+            ;;
+    esac
+}
+
+case "${1:-}" in
+    on)      cmd_on ;;
+    off)     cmd_off ;;
+    toggle)  cmd_toggle ;;
+    status)  cmd_status "${2:-waybar}" ;;
+    *)
+        echo "Verwendung: hacker-mode {on|off|toggle|status [waybar|polybar|plain]}" >&2
+        exit 1
+        ;;
+esac
