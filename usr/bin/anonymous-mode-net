@@ -1,21 +1,21 @@
 #!/usr/bin/env bash
-# /usr/bin/hacker-mode-net
+# /usr/bin/anonymous-mode-net
 #
-# Root-Hilfsskript für Hacker Mode: MAC-Spoofing + transparentes
+# Root-Hilfsskript für Anonymous Mode: MAC-Spoofing + transparentes
 # Tor-Routing über eine eigene, isolierte Tor-Instanz.
 #
 # Wird NICHT direkt vom Nutzer aufgerufen, sondern über
-# `sudo /usr/bin/hacker-mode-net enable|disable` aus
-# /usr/bin/hacker-mode heraus (siehe /etc/sudoers.d/hacker-mode).
+# `sudo /usr/bin/anonymous-mode-net enable|disable` aus
+# /usr/bin/anonymous-mode heraus (siehe /etc/sudoers.d/anonymous-mode).
 #
 # Nimmt bewusst genau EIN Argument ohne Parameter entgegen (enable |
 # disable | status) -- alle variablen Werte (Interface, Ports) kommen aus
-# /etc/hacker-mode/hacker-mode.conf. So bleibt die sudoers-Regel simpel
+# /etc/anonymous-mode/anonymous-mode.conf. So bleibt die sudoers-Regel simpel
 # und braucht keine Argument-Wildcards.
 
 set -euo pipefail
 
-. /usr/lib/hacker-mode/common.sh
+. /usr/lib/anonymous-mode/common.sh
 hm_load_config
 
 [[ $EUID -eq 0 ]] || hm_die "muss als root laufen (via sudo)"
@@ -26,7 +26,7 @@ done
 id tor &>/dev/null || hm_die "Systembenutzer 'tor' fehlt (Paket 'tor' installiert?)"
 
 NON_TOR_NETS=(127.0.0.0/8 10.0.0.0/8 172.16.0.0/12 192.168.0.0/16 169.254.0.0/16)
-TORRC="/etc/hacker-mode/torrc.hackermode"
+TORRC="/etc/anonymous-mode/torrc.anonymousmode"
 TOR_DATA_DIR="$STATE_DIR/tor-data"
 TOR_PID_FILE="$RUN_DIR/tor.pid"
 APPLIED_FLAG="$RUN_DIR/iptables_applied"
@@ -116,40 +116,40 @@ apply_iptables_rules() {
     local tor_uid
     tor_uid="$(id -u tor)"
 
-    iptables -t nat -N HACKERMODE
-    iptables -t nat -A HACKERMODE -m owner --uid-owner "$tor_uid" -j RETURN
-    iptables -t nat -A HACKERMODE -p udp --dport 53 -j REDIRECT --to-ports "$TOR_DNS_PORT"
+    iptables -t nat -N ANONYMOUSMODE
+    iptables -t nat -A ANONYMOUSMODE -m owner --uid-owner "$tor_uid" -j RETURN
+    iptables -t nat -A ANONYMOUSMODE -p udp --dport 53 -j REDIRECT --to-ports "$TOR_DNS_PORT"
     for net in "${NON_TOR_NETS[@]}"; do
-        iptables -t nat -A HACKERMODE -d "$net" -j RETURN
+        iptables -t nat -A ANONYMOUSMODE -d "$net" -j RETURN
     done
-    iptables -t nat -A HACKERMODE -p tcp --syn -j REDIRECT --to-ports "$TOR_TRANS_PORT"
-    iptables -t nat -A OUTPUT -j HACKERMODE
+    iptables -t nat -A ANONYMOUSMODE -p tcp --syn -j REDIRECT --to-ports "$TOR_TRANS_PORT"
+    iptables -t nat -A OUTPUT -j ANONYMOUSMODE
 
     # Filter-Regeln verhindern DNS-/Traffic-Leaks außerhalb von Tor.
-    iptables -N HACKERMODE_FILTER
-    iptables -A HACKERMODE_FILTER -m owner --uid-owner "$tor_uid" -j ACCEPT
-    iptables -A HACKERMODE_FILTER -o lo -j ACCEPT
+    iptables -N ANONYMOUSMODE_FILTER
+    iptables -A ANONYMOUSMODE_FILTER -m owner --uid-owner "$tor_uid" -j ACCEPT
+    iptables -A ANONYMOUSMODE_FILTER -o lo -j ACCEPT
     for net in "${NON_TOR_NETS[@]}"; do
-        iptables -A HACKERMODE_FILTER -d "$net" -j ACCEPT
+        iptables -A ANONYMOUSMODE_FILTER -d "$net" -j ACCEPT
     done
-    iptables -A HACKERMODE_FILTER -j REJECT
-    iptables -A OUTPUT -j HACKERMODE_FILTER
+    iptables -A ANONYMOUSMODE_FILTER -j REJECT
+    iptables -A OUTPUT -j ANONYMOUSMODE_FILTER
 }
 
 remove_iptables_rules() {
-    iptables -D OUTPUT -j HACKERMODE_FILTER 2>/dev/null || true
-    iptables -F HACKERMODE_FILTER 2>/dev/null || true
-    iptables -X HACKERMODE_FILTER 2>/dev/null || true
+    iptables -D OUTPUT -j ANONYMOUSMODE_FILTER 2>/dev/null || true
+    iptables -F ANONYMOUSMODE_FILTER 2>/dev/null || true
+    iptables -X ANONYMOUSMODE_FILTER 2>/dev/null || true
 
-    iptables -t nat -D OUTPUT -j HACKERMODE 2>/dev/null || true
-    iptables -t nat -F HACKERMODE 2>/dev/null || true
-    iptables -t nat -X HACKERMODE 2>/dev/null || true
+    iptables -t nat -D OUTPUT -j ANONYMOUSMODE 2>/dev/null || true
+    iptables -t nat -F ANONYMOUSMODE 2>/dev/null || true
+    iptables -t nat -X ANONYMOUSMODE 2>/dev/null || true
 
     rm -f "$APPLIED_FLAG"
 }
 
 net_enable() {
-    [[ -f "$APPLIED_FLAG" ]] && hm_die "Hacker Mode ist laut Status bereits aktiv"
+    [[ -f "$APPLIED_FLAG" ]] && hm_die "Anonymous Mode ist laut Status bereits aktiv"
     [[ -n "$IFACE" ]] || hm_die "Konnte kein Netzwerk-Interface bestimmen (IFACE=auto fehlgeschlagen)"
 
     trap 'net_rollback "unerwarteter Fehler"' ERR
@@ -180,7 +180,7 @@ net_enable() {
     hm_write_progress 100 "aktiv"
     hm_write_net_status "on" "$mac" "true"
     hm_notify_bar
-    hm_log "Hacker Mode aktiviert (Interface=$IFACE, MAC=$mac)"
+    hm_log "Anonymous Mode aktiviert (Interface=$IFACE, MAC=$mac)"
 }
 
 net_disable() {
@@ -200,12 +200,12 @@ net_disable() {
     hm_write_progress 100 "inaktiv"
     hm_write_net_status "off" "" "false"
     hm_notify_bar
-    hm_log "Hacker Mode deaktiviert"
+    hm_log "Anonymous Mode deaktiviert"
 }
 
 case "${1:-}" in
     enable)  net_enable ;;
     disable) net_disable ;;
     status)  hm_read_net_status ;;
-    *) hm_die "Verwendung: hacker-mode-net {enable|disable|status}" ;;
+    *) hm_die "Verwendung: anonymous-mode-net {enable|disable|status}" ;;
 esac

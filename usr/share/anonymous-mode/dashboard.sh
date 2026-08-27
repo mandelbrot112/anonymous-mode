@@ -1,11 +1,11 @@
 #!/usr/bin/env bash
-# /usr/share/hacker-mode/dashboard.sh
+# /usr/share/anonymous-mode/dashboard.sh
 #
-# Wird in einem neuen Terminal-Fenster gestartet, sobald Hacker Mode
+# Wird in einem neuen Terminal-Fenster gestartet, sobald Anonymous Mode
 # aktiviert wird. Zeigt ein kompaktes Dashboard und übergibt danach an
 # eine interaktive Shell.
 
-. /usr/lib/hacker-mode/common.sh
+. /usr/lib/anonymous-mode/common.sh
 hm_load_config
 
 clear
@@ -15,10 +15,10 @@ fi
 
 clear
 if command -v figlet &>/dev/null; then
-    figlet -f slant "HACKER MODE" 2>/dev/null
+    figlet -f slant "ANONYMOUS MODE" 2>/dev/null
 else
     echo "==================="
-    echo "   HACKER MODE"
+    echo "   ANONYMOUS MODE"
     echo "==================="
 fi
 

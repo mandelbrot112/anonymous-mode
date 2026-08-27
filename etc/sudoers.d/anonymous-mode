@@ -1,15 +1,15 @@
-# /etc/sudoers.d/hacker-mode
+# /etc/sudoers.d/anonymous-mode
 #
 # Erlaubt dem angegebenen Benutzer/der angegebenen Gruppe, die beiden
-# root-Aktionen des Hacker-Mode-Netzwerk-Helfers OHNE Passwort auszuführen,
+# root-Aktionen des Anonymous-Mode-Netzwerk-Helfers OHNE Passwort auszuführen,
 # damit ein Klick auf den Bar-Button nicht nach einem Passwort fragt.
 #
 # WICHTIG (Sicherheit):
 #   - Es werden exakt zwei Kommandos ohne Argument-Wildcards freigegeben.
 #     Der Helfer selbst nimmt KEINE variablen Argumente (Interface etc.
-#     kommen aus /etc/hacker-mode/hacker-mode.conf), daher kann hier
+#     kommen aus /etc/anonymous-mode/anonymous-mode.conf), daher kann hier
 #     nichts über zusätzliche Argumente "geschmuggelt" werden.
-#   - Installieren mit: sudo visudo -f /etc/sudoers.d/hacker-mode
+#   - Installieren mit: sudo visudo -f /etc/sudoers.d/anonymous-mode
 #     (NIEMALS direkt in /etc/sudoers.d/ kopieren ohne visudo -c Prüfung!)
 #   - Datei braucht Rechte 0440, root:root.
 #
@@ -17,7 +17,7 @@
 # %wheel, falls dein Benutzer dort Mitglied ist) oder einen konkreten
 # Benutzernamen anstelle von %wheel.
 
-Cmnd_Alias HACKERMODE_CMDS = /usr/bin/hacker-mode-net enable, \
-                              /usr/bin/hacker-mode-net disable
+Cmnd_Alias ANONYMOUSMODE_CMDS = /usr/bin/anonymous-mode-net enable, \
+                              /usr/bin/anonymous-mode-net disable
 
-%wheel ALL=(root) NOPASSWD: HACKERMODE_CMDS
+%wheel ALL=(root) NOPASSWD: ANONYMOUSMODE_CMDS

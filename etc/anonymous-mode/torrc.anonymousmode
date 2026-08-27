@@ -1,11 +1,11 @@
-# /etc/hacker-mode/torrc.hackermode
+# /etc/anonymous-mode/torrc.anonymousmode
 #
 # Konfiguration für eine EIGENE, isolierte Tor-Instanz, die nur für
-# Hacker Mode läuft (unabhängig von einem evtl. bereits laufenden
+# Anonymous Mode läuft (unabhängig von einem evtl. bereits laufenden
 # System-tor.service / Tor Browser). DataDirectory, PidFile und
-# RunAsDaemon werden von hacker-mode-net als CLI-Argumente übergeben.
+# RunAsDaemon werden von anonymous-mode-net als CLI-Argumente übergeben.
 #
-# Ports müssen zu /etc/hacker-mode/hacker-mode.conf passen.
+# Ports müssen zu /etc/anonymous-mode/anonymous-mode.conf passen.
 
 SocksPort 9050
 TransPort 9040

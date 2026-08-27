@@ -1,5 +1,5 @@
-# ~/.config/alacritty/themes/hacker.toml
-# Matrix-Style Hacker-Theme. Wird von `hacker-mode` beim Aktivieren nach
+# ~/.config/alacritty/themes/anonymous.toml
+# Matrix-Style Anonymous-Theme. Wird von `anonymous-mode` beim Aktivieren nach
 # ~/.config/alacritty/theme.toml kopiert (siehe README.md, "import"-Zeile
 # muss einmalig in deiner alacritty.toml stehen).
 

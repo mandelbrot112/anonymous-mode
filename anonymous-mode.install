@@ -1,0 +1,28 @@
+post_install() {
+    cat <<'EOF'
+==> Anonymous Mode installiert. Manuelle Schritte (bewusst nicht automatisch,
+==> siehe README für Details):
+==>
+==> 1. sudoers einrichten (für passwortlosen Bar-Button-Klick):
+==>      sudo visudo -f /etc/sudoers.d/anonymous-mode
+==>    Inhalt aus /usr/share/doc/anonymous-mode/sudoers.d/anonymous-mode einfügen,
+==>    ggf. %wheel durch deinen Benutzernamen ersetzen.
+==>
+==> 2. /etc/anonymous-mode/anonymous-mode.conf prüfen/anpassen (IFACE, TERMINAL, ...).
+==>
+==> 3. Terminal-Theme einrichten, z.B. für Alacritty:
+==>      mkdir -p ~/.config/alacritty/themes
+==>      cp /usr/share/anonymous-mode/themes/*.toml ~/.config/alacritty/themes/
+==>    und in ~/.config/alacritty/alacritty.toml ganz oben ergänzen:
+==>      import = ["~/.config/alacritty/theme.toml"]
+==>
+==> 4. Bar-Snippet aus /usr/share/doc/anonymous-mode/{waybar,polybar}/ in deine
+==>    Bar-Config übernehmen.
+==>
+==> Vollständige Doku: /usr/share/doc/anonymous-mode/README.md
+EOF
+}
+
+post_upgrade() {
+    post_install
+}

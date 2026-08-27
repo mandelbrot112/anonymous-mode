@@ -1,16 +1,16 @@
 #!/usr/bin/env bash
-# /usr/lib/hacker-mode/common.sh
-# Gemeinsame Funktionen für hacker-mode (User-CLI) und hacker-mode-net (root-Helfer).
-# Wird per `. /usr/lib/hacker-mode/common.sh` eingebunden, nicht ausgeführt.
+# /usr/lib/anonymous-mode/common.sh
+# Gemeinsame Funktionen für anonymous-mode (User-CLI) und anonymous-mode-net (root-Helfer).
+# Wird per `. /usr/lib/anonymous-mode/common.sh` eingebunden, nicht ausgeführt.
 
-HM_CONF="/etc/hacker-mode/hacker-mode.conf"
+HM_CONF="/etc/anonymous-mode/anonymous-mode.conf"
 
 hm_load_config() {
     if [[ -f "$HM_CONF" ]]; then
-        # shellcheck source=/etc/hacker-mode/hacker-mode.conf
+        # shellcheck source=/etc/anonymous-mode/anonymous-mode.conf
         source "$HM_CONF"
     else
-        echo "hacker-mode: Konfigurationsdatei $HM_CONF fehlt" >&2
+        echo "anonymous-mode: Konfigurationsdatei $HM_CONF fehlt" >&2
         exit 1
     fi
 
@@ -19,9 +19,9 @@ hm_load_config() {
     : "${TOR_TRANS_PORT:=9040}"
     : "${TOR_DNS_PORT:=5353}"
     : "${TERMINAL:=alacritty}"
-    : "${STATE_DIR:=/var/lib/hacker-mode}"
-    : "${RUN_DIR:=/run/hacker-mode}"
-    : "${GTK_THEME_HACKER:=Adwaita-dark}"
+    : "${STATE_DIR:=/var/lib/anonymous-mode}"
+    : "${RUN_DIR:=/run/anonymous-mode}"
+    : "${GTK_THEME_ANONYMOUS:=Adwaita-dark}"
     : "${GTK_THEME_NORMAL:=Adwaita}"
     : "${ALACRITTY_CFG_DIR:=$HOME/.config/alacritty}"
 
@@ -31,7 +31,7 @@ hm_load_config() {
 }
 
 hm_log() {
-    printf '[hacker-mode] %s\n' "$*" >&2
+    printf '[anonymous-mode] %s\n' "$*" >&2
 }
 
 hm_die() {
@@ -40,7 +40,7 @@ hm_die() {
 }
 
 # Schreibt den maschinenlesbaren Netzwerkstatus. Wird ausschließlich von
-# hacker-mode-net (als root) aufgerufen; die Datei ist absichtlich
+# anonymous-mode-net (als root) aufgerufen; die Datei ist absichtlich
 # world-readable, damit die User-CLI ohne sudo den Status lesen kann.
 hm_write_net_status() {
     local state="$1" mac="$2" tor_ok="$3"
@@ -57,7 +57,7 @@ EOF
 }
 
 hm_read_net_status() {
-    local f="${RUN_DIR:-/run/hacker-mode}/status.json"
+    local f="${RUN_DIR:-/run/anonymous-mode}/status.json"
     if [[ -f "$f" ]]; then
         cat "$f"
     else
@@ -65,7 +65,7 @@ hm_read_net_status() {
     fi
 }
 
-# Fortschritts-Ticker während enable/disable läuft (siehe hacker-mode-net).
+# Fortschritts-Ticker während enable/disable läuft (siehe anonymous-mode-net).
 # Wird world-readable geschrieben, damit die User-CLI ihn ohne sudo lesen und
 # in den Ladebalken der Bar übersetzen kann.
 hm_write_progress() {
@@ -81,7 +81,7 @@ EOF
 }
 
 hm_read_progress() {
-    local f="${RUN_DIR:-/run/hacker-mode}/progress.json"
+    local f="${RUN_DIR:-/run/anonymous-mode}/progress.json"
     if [[ -f "$f" ]]; then
         cat "$f"
     else

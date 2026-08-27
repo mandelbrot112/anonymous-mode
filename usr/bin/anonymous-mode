@@ -1,22 +1,22 @@
 #!/usr/bin/env bash
-# /usr/bin/hacker-mode
+# /usr/bin/anonymous-mode
 #
-# Nutzer-CLI für Hacker Mode: Toggle, Statusausgabe für Waybar/Polybar,
+# Nutzer-CLI für Anonymous Mode: Toggle, Statusausgabe für Waybar/Polybar,
 # Theme-Switch (GTK + Terminal) und Start des Dashboard-Terminals.
 # Netzwerkkritische Schritte (MAC-Spoofing, Tor/iptables) werden über
-# `sudo hacker-mode-net` an das root-Helferskript delegiert
-# (siehe /etc/sudoers.d/hacker-mode für die passwortlose Freigabe).
+# `sudo anonymous-mode-net` an das root-Helferskript delegiert
+# (siehe /etc/sudoers.d/anonymous-mode für die passwortlose Freigabe).
 
 set -euo pipefail
 
-. /usr/lib/hacker-mode/common.sh
+. /usr/lib/anonymous-mode/common.sh
 hm_load_config
 
-USER_CACHE_DIR="$HOME/.cache/hacker-mode"
+USER_CACHE_DIR="$HOME/.cache/anonymous-mode"
 install -d -m 700 "$USER_CACHE_DIR"
 
-NET_HELPER="/usr/bin/hacker-mode-net"
-DASHBOARD="/usr/share/hacker-mode/dashboard.sh"
+NET_HELPER="/usr/bin/anonymous-mode-net"
+DASHBOARD="/usr/share/anonymous-mode/dashboard.sh"
 # Markiert, dass gerade ein Toggle läuft ("activating"/"deactivating"), damit
 # die Bar den Button sofort "gedrückt" zeigen kann, noch bevor der root-
 # Helfer (der den eigentlichen Fortschritt in progress.json schreibt) fertig
@@ -34,9 +34,9 @@ current_state() {
 }
 
 apply_theme() {
-    local mode="$1"  # hacker | normal
+    local mode="$1"  # anonymous | normal
     local gtk_theme="$GTK_THEME_NORMAL"
-    [[ "$mode" == hacker ]] && gtk_theme="$GTK_THEME_HACKER"
+    [[ "$mode" == anonymous ]] && gtk_theme="$GTK_THEME_ANONYMOUS"
 
     if command -v gsettings &>/dev/null; then
         gsettings set org.gnome.desktop.interface gtk-theme "$gtk_theme" 2>/dev/null || true
@@ -72,7 +72,7 @@ cmd_on() {
         hm_log "bereits aktiv"
         return 0
     fi
-    hm_log "aktiviere Hacker Mode..."
+    hm_log "aktiviere Anonymous Mode..."
     # Sofort "gedrückt" anzeigen, noch bevor sudo/der root-Helfer überhaupt
     # läuft; ACTION_FILE wird beim Skriptende (Erfolg oder Fehler/Rollback)
     # automatisch wieder entfernt.
@@ -81,7 +81,7 @@ cmd_on() {
     trap 'rm -f "$ACTION_FILE"; hm_notify_bar' EXIT
 
     sudo "$NET_HELPER" enable
-    apply_theme hacker
+    apply_theme anonymous
     launch_dashboard
 }
 
@@ -90,7 +90,7 @@ cmd_off() {
         hm_log "bereits inaktiv"
         return 0
     fi
-    hm_log "deaktiviere Hacker Mode..."
+    hm_log "deaktiviere Anonymous Mode..."
     echo "deactivating" > "$ACTION_FILE"
     hm_notify_bar
     trap 'rm -f "$ACTION_FILE"; hm_notify_bar' EXIT
@@ -120,7 +120,7 @@ progress_bar() {
 
 # Solange ACTION_FILE existiert, läuft gerade ein Toggle (root-Helfer aktiv):
 # Button zeigt "gedrückt" (eigene CSS-Klasse) + Ladebalken aus progress.json,
-# statt des normalen [HACK]-Texts.
+# statt des normalen [ANON]-Texts.
 status_busy() {
     local fmt="$1" action="$2"
     local pjson percent label bar verb
@@ -165,20 +165,20 @@ cmd_status() {
     case "$fmt" in
         waybar)
             if [[ "$state" == "on" ]]; then
-                printf '{"text":"[HACK]","class":"on","tooltip":"Hacker Mode AKTIV\\nTor: aktiv\\nMAC: %s"}\n' "$mac"
+                printf '{"text":"[ANON]","class":"on","tooltip":"Anonymous Mode AKTIV\\nTor: aktiv\\nMAC: %s"}\n' "$mac"
             else
-                printf '{"text":"[HACK]","class":"off","tooltip":"Hacker Mode inaktiv (Klick zum Aktivieren)"}\n'
+                printf '{"text":"[ANON]","class":"off","tooltip":"Anonymous Mode inaktiv (Klick zum Aktivieren)"}\n'
             fi
             ;;
         polybar)
             if [[ "$state" == "on" ]]; then
-                printf '%%{F#00ff66}[HACK]%%{F-}\n'
+                printf '%%{F#00ff66}[ANON]%%{F-}\n'
             else
-                printf '%%{F#ff5555}[HACK]%%{F-}\n'
+                printf '%%{F#ff5555}[ANON]%%{F-}\n'
             fi
             ;;
         plain)
-            [[ "$state" == "on" ]] && echo "[HACK]" || echo "[hack]"
+            [[ "$state" == "on" ]] && echo "[ANON]" || echo "[anon]"
             ;;
         *)
             hm_die "Unbekanntes Format '$fmt' (waybar|polybar|plain)"
@@ -192,7 +192,7 @@ case "${1:-}" in
     toggle)  cmd_toggle ;;
     status)  cmd_status "${2:-waybar}" ;;
     *)
-        echo "Verwendung: hacker-mode {on|off|toggle|status [waybar|polybar|plain]}" >&2
+        echo "Verwendung: anonymous-mode {on|off|toggle|status [waybar|polybar|plain]}" >&2
         exit 1
         ;;
 esac
