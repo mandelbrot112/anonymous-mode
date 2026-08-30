@@ -1,6 +1,6 @@
 post_install() {
     cat <<'EOF'
-==> Anonymous Mode installiert. Manuelle Schritte (bewusst nicht automatisch,
+==> anonymous-mode installiert. Manuelle Schritte (bewusst nicht automatisch,
 ==> siehe README für Details):
 ==>
 ==> 1. sudoers einrichten (für passwortlosen CLI-Aufruf):

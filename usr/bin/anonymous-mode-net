@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # /usr/bin/anonymous-mode-net
 #
-# Root-Hilfsskript für Anonymous Mode: MAC-Spoofing + transparentes
+# Root-Hilfsskript für anonymous-mode: MAC-Spoofing + transparentes
 # Tor-Routing über eine eigene, isolierte Tor-Instanz.
 #
 # Wird NICHT direkt vom Nutzer aufgerufen, sondern über
@@ -239,7 +239,7 @@ remove_input_lockdown() {
 }
 
 net_enable() {
-    [[ -f "$APPLIED_FLAG" ]] && hm_die "Anonymous Mode ist laut Status bereits aktiv"
+    [[ -f "$APPLIED_FLAG" ]] && hm_die "anonymous-mode ist laut Status bereits aktiv"
     [[ -n "$IFACE" ]] || hm_die "Konnte kein Netzwerk-Interface bestimmen (IFACE=auto fehlgeschlagen)"
 
     trap 'net_rollback "unerwarteter Fehler"' ERR
@@ -270,7 +270,7 @@ net_enable() {
     local mac
     mac="$(cat /sys/class/net/"$IFACE"/address)"
     hm_write_net_status "on" "$mac" "true"
-    hm_log "Anonymous Mode aktiviert (Interface=$IFACE, MAC=$mac)"
+    hm_log "anonymous-mode aktiviert (Interface=$IFACE, MAC=$mac)"
 }
 
 net_disable() {
@@ -291,7 +291,7 @@ net_disable() {
     restore_mac
 
     hm_write_net_status "off" "" "false"
-    hm_log "Anonymous Mode deaktiviert"
+    hm_log "anonymous-mode deaktiviert"
 }
 
 case "${1:-}" in

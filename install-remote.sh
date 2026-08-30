@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Lädt Anonymous Mode frisch von GitHub und installiert es direkt (ohne Paketverwaltung).
+# Lädt anonymous-mode frisch von GitHub und installiert es direkt (ohne Paketverwaltung).
 #
 # Nutzung:
 #   curl -fsSL https://raw.githubusercontent.com/mandelbrot112/anonymous-mode/main/install-remote.sh | bash

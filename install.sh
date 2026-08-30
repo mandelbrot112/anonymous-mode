@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Installiert Anonymous Mode auf einem Arch-Linux-System.
+# Installiert anonymous-mode auf einem Arch-Linux-System.
 # Ausführen mit: sudo ./install.sh
 set -euo pipefail
 

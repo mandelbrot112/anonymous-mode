@@ -1,7 +1,7 @@
 # /etc/anonymous-mode/torrc.anonymousmode
 #
 # Konfiguration für eine EIGENE, isolierte Tor-Instanz, die nur für
-# Anonymous Mode läuft (unabhängig von einem evtl. bereits laufenden
+# anonymous-mode läuft (unabhängig von einem evtl. bereits laufenden
 # System-tor.service / Tor Browser). DataDirectory, PidFile und
 # RunAsDaemon werden von anonymous-mode-net als CLI-Argumente übergeben.
 #

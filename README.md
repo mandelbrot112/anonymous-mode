@@ -1,6 +1,6 @@
-# Anonymous Mode – Toggle für Arch Linux
+# anonymous-mode – Toggle für Arch Linux
 
-Modulares Bash-Toolkit für einen "Anonymous Mode"-Terminalbefehl:
+Modulares Bash-Toolkit für einen "anonymous-mode"-Terminalbefehl:
 MAC-Spoofing, transparentes Tor-Routing, Theme-Switch und ein
 Dashboard-Terminal.
 
@@ -38,7 +38,7 @@ sudo pacman -S kitty
 
 `tor` legt beim Installieren automatisch den Systembenutzer `tor` an, der
 für den Transparent-Proxy gebraucht wird. Der System-`tor.service` muss
-dafür **nicht** aktiviert sein – Anonymous Mode startet eine eigene, isolierte
+dafür **nicht** aktiviert sein – anonymous-mode startet eine eigene, isolierte
 Tor-Instanz (`torrc.anonymousmode`), die nichts an einer evtl. vorhandenen
 Tor-Browser-Installation ändert.
 
@@ -112,7 +112,7 @@ cp themes/*.toml ~/.config/alacritty/themes/
 
 **Wichtig:** `themes/normal.toml` ist ein Platzhalter – trage dort dein
 aktuelles `[colors]`-Schema ein (z.B. aus deiner bisherigen
-`alacritty.toml` kopieren), bevor du Anonymous Mode zum ersten Mal
+`alacritty.toml` kopieren), bevor du anonymous-mode zum ersten Mal
 deaktivierst.
 
 In `~/.config/alacritty/alacritty.toml` ganz oben ergänzen:
@@ -201,7 +201,7 @@ gefahrlos automatisch zu ändern – manuell prüfen, falls relevant):
 - **Lokale Discovery-/Freigabedienste:** `avahi-daemon`, `cups-browsed`,
   Samba o.ä. laufen ggf. weiter und könnten auf Anfragen von anderen
   Geräten im Netz antworten, auch wenn sie selbst nichts broadcasten.
-  Bei Bedarf für die Dauer von Anonymous Mode manuell stoppen.
+  Bei Bedarf für die Dauer von anonymous-mode manuell stoppen.
 
 ## Hinweise
 

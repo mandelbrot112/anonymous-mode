@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # /usr/bin/anonymous-mode
 #
-# Nutzer-CLI für Anonymous Mode: Toggle, Statusausgabe, Theme-Switch
+# Nutzer-CLI für anonymous-mode: Toggle, Statusausgabe, Theme-Switch
 # (GTK + Terminal) und Start des Dashboard-Terminals.
 # Netzwerkkritische Schritte (MAC-Spoofing, Tor/iptables) werden über
 # `sudo anonymous-mode-net` an das root-Helferskript delegiert
@@ -64,7 +64,7 @@ cmd_on() {
         hm_log "bereits aktiv"
         return 0
     fi
-    hm_log "aktiviere Anonymous Mode..."
+    hm_log "aktiviere anonymous-mode..."
     sudo "$NET_HELPER" enable
     apply_theme anonymous
     launch_dashboard
@@ -75,7 +75,7 @@ cmd_off() {
         hm_log "bereits inaktiv"
         return 0
     fi
-    hm_log "deaktiviere Anonymous Mode..."
+    hm_log "deaktiviere anonymous-mode..."
     sudo "$NET_HELPER" disable
     apply_theme normal
 }

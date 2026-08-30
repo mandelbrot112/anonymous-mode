@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # /usr/share/anonymous-mode/dashboard.sh
 #
-# Wird in einem neuen Terminal-Fenster gestartet, sobald Anonymous Mode
+# Wird in einem neuen Terminal-Fenster gestartet, sobald anonymous-mode
 # aktiviert wird. Zeigt ein kompaktes Dashboard und übergibt danach an
 # eine interaktive Shell.
 
