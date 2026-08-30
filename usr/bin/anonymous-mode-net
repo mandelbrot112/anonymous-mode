@@ -25,21 +25,36 @@ for bin in ip macchanger iptables curl; do
 done
 id tor &>/dev/null || hm_die "Systembenutzer 'tor' fehlt (Paket 'tor' installiert?)"
 
+# ip6tables ist Teil desselben Arch-Pakets wie iptables, muss aber nicht
+# zwingend funktionieren (z.B. IPv6 im Kernel deaktiviert). Fehlt es oder
+# schlägt der Testaufruf fehl, hat die Maschine ohnehin keinen IPv6-Stack
+# -- dann besteht kein Leak-Risiko und wir überspringen die v6-Regeln.
+HAVE_IP6=0
+if command -v ip6tables &>/dev/null && ip6tables -L -n &>/dev/null; then
+    HAVE_IP6=1
+fi
+
 NON_TOR_NETS=(127.0.0.0/8 10.0.0.0/8 172.16.0.0/12 192.168.0.0/16 169.254.0.0/16)
 TORRC="/etc/anonymous-mode/torrc.anonymousmode"
 TOR_DATA_DIR="$STATE_DIR/tor-data"
 TOR_PID_FILE="$RUN_DIR/tor.pid"
 APPLIED_FLAG="$RUN_DIR/iptables_applied"
+APPLIED6_FLAG="$RUN_DIR/ip6tables_applied"
+APPLIED_INPUT_FLAG="$RUN_DIR/input_lockdown_applied"
 
 # --- Rollback-Buchführung -------------------------------------------------
 MAC_CHANGED=0
 TOR_STARTED=0
 IPT_APPLIED=0
+IPT6_APPLIED=0
+INPUT_LOCKED=0
 
 net_rollback() {
     local msg="${1:-unbekannter Fehler}"
     trap - ERR
     hm_log "Rollback wird ausgeführt: $msg"
+    [[ $INPUT_LOCKED -eq 1 ]] && remove_input_lockdown
+    [[ $IPT6_APPLIED -eq 1 ]] && remove_ip6tables_rules
     [[ $IPT_APPLIED -eq 1 ]] && remove_iptables_rules
     [[ $TOR_STARTED -eq 1 ]] && stop_tor
     [[ $MAC_CHANGED -eq 1 ]] && restore_mac
@@ -146,6 +161,83 @@ remove_iptables_rules() {
     rm -f "$APPLIED_FLAG"
 }
 
+# Tor (jedenfalls diese isolierte Instanz, siehe torrc.anonymousmode) routet
+# nur IPv4-Zielverkehr transparent um -- es gibt also keinen sinnvollen
+# "REDIRECT"-Gegenpart für IPv6. Statt Verkehr unbemerkt am Schutz vorbei
+# nach draußen zu lassen (klassischer Tor-Transparent-Proxy-Leak), wird
+# jeglicher IPv6-Verkehr des Interfaces daher konsequent geblockt: lieber
+# "kein Internet" als "unanonymisiert".
+apply_ip6tables_rules() {
+    [[ $HAVE_IP6 -eq 1 ]] || { hm_log "IPv6 nicht verfügbar/aktiv, überspringe (kein Leak-Risiko)"; return 0; }
+
+    remove_ip6tables_rules
+    IPT6_APPLIED=1
+    touch "$APPLIED6_FLAG"
+
+    local tor_uid
+    tor_uid="$(id -u tor)"
+
+    ip6tables -N ANONYMOUSMODE_FILTER
+    ip6tables -A ANONYMOUSMODE_FILTER -m owner --uid-owner "$tor_uid" -j ACCEPT
+    ip6tables -A ANONYMOUSMODE_FILTER -o lo -j ACCEPT
+    ip6tables -A ANONYMOUSMODE_FILTER -j REJECT
+    ip6tables -A OUTPUT -j ANONYMOUSMODE_FILTER
+}
+
+remove_ip6tables_rules() {
+    [[ $HAVE_IP6 -eq 1 ]] || return 0
+    ip6tables -D OUTPUT -j ANONYMOUSMODE_FILTER 2>/dev/null || true
+    ip6tables -F ANONYMOUSMODE_FILTER 2>/dev/null || true
+    ip6tables -X ANONYMOUSMODE_FILTER 2>/dev/null || true
+    rm -f "$APPLIED6_FLAG"
+}
+
+# Härtung für öffentliche Netze (Café-WLAN, Hotel, Flughafen, ...): dort
+# stehen andere Geräte oft im selben Subnetz *ohne* Client-Isolation, können
+# also direkt gegen offene lokale Ports verbinden (SMB-Freigaben, ein
+# vergessener Dev-Server, Drucker-/Dateifreigabe, ...) -- unabhängig davon,
+# ob der ausgehende Verkehr über Tor anonymisiert ist. Während Anonymous
+# Mode aktiv ist, wird deshalb standardmäßig jede neue eingehende Verbindung
+# blockiert; nur Loopback und bereits bestehende/zugehörige Verbindungen
+# (Antworten auf eigene ausgehende Verbindungen) bleiben erlaubt. Über
+# BLOCK_INBOUND=0 in anonymous-mode.conf abschaltbar, falls z.B. bewusst
+# eingehende Verbindungen (Sync, SSH) erreichbar bleiben sollen.
+apply_input_lockdown() {
+    [[ "$BLOCK_INBOUND" == 1 ]] || { hm_log "Inbound-Lockdown deaktiviert (BLOCK_INBOUND=0)"; return 0; }
+
+    remove_input_lockdown
+    INPUT_LOCKED=1
+    touch "$APPLIED_INPUT_FLAG"
+
+    iptables -N ANONYMOUSMODE_INPUT
+    iptables -A ANONYMOUSMODE_INPUT -i lo -j ACCEPT
+    iptables -A ANONYMOUSMODE_INPUT -m conntrack --ctstate ESTABLISHED,RELATED -j ACCEPT
+    iptables -A ANONYMOUSMODE_INPUT -j REJECT --reject-with icmp-host-prohibited
+    iptables -A INPUT -j ANONYMOUSMODE_INPUT
+
+    if [[ $HAVE_IP6 -eq 1 ]]; then
+        ip6tables -N ANONYMOUSMODE_INPUT
+        ip6tables -A ANONYMOUSMODE_INPUT -i lo -j ACCEPT
+        ip6tables -A ANONYMOUSMODE_INPUT -m conntrack --ctstate ESTABLISHED,RELATED -j ACCEPT
+        ip6tables -A ANONYMOUSMODE_INPUT -j REJECT --reject-with icmp6-adm-prohibited
+        ip6tables -A INPUT -j ANONYMOUSMODE_INPUT
+    fi
+}
+
+remove_input_lockdown() {
+    iptables -D INPUT -j ANONYMOUSMODE_INPUT 2>/dev/null || true
+    iptables -F ANONYMOUSMODE_INPUT 2>/dev/null || true
+    iptables -X ANONYMOUSMODE_INPUT 2>/dev/null || true
+
+    if [[ $HAVE_IP6 -eq 1 ]]; then
+        ip6tables -D INPUT -j ANONYMOUSMODE_INPUT 2>/dev/null || true
+        ip6tables -F ANONYMOUSMODE_INPUT 2>/dev/null || true
+        ip6tables -X ANONYMOUSMODE_INPUT 2>/dev/null || true
+    fi
+
+    rm -f "$APPLIED_INPUT_FLAG"
+}
+
 net_enable() {
     [[ -f "$APPLIED_FLAG" ]] && hm_die "Anonymous Mode ist laut Status bereits aktiv"
     [[ -n "$IFACE" ]] || hm_die "Konnte kein Netzwerk-Interface bestimmen (IFACE=auto fehlgeschlagen)"
@@ -160,6 +252,12 @@ net_enable() {
 
     hm_log "Setze iptables-Regeln..."
     apply_iptables_rules
+
+    hm_log "Blockiere IPv6 (kein Tor-Routing für v6 vorgesehen, Leak-Schutz)..."
+    apply_ip6tables_rules
+
+    hm_log "Blockiere eingehende Verbindungen (Schutz in offenen/öffentlichen Netzen)..."
+    apply_input_lockdown
 
     hm_log "Verifiziere Tor-Routing..."
     # Nach dem Umbiegen des Traffics erneut verifizieren, dass wirklich
@@ -177,6 +275,12 @@ net_enable() {
 
 net_disable() {
     trap - ERR
+    hm_log "Entferne Inbound-Lockdown..."
+    [[ -f "$APPLIED_INPUT_FLAG" ]] && remove_input_lockdown
+
+    hm_log "Entferne IPv6-Blockade..."
+    [[ -f "$APPLIED6_FLAG" ]] && remove_ip6tables_rules
+
     hm_log "Entferne iptables-Regeln..."
     [[ -f "$APPLIED_FLAG" ]] && remove_iptables_rules
 

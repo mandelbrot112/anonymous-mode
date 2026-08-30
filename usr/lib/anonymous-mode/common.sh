@@ -24,6 +24,7 @@ hm_load_config() {
     : "${GTK_THEME_ANONYMOUS:=Adwaita-dark}"
     : "${GTK_THEME_NORMAL:=Adwaita}"
     : "${ALACRITTY_CFG_DIR:=$HOME/.config/alacritty}"
+    : "${BLOCK_INBOUND:=1}"
 
     if [[ "$IFACE" == "auto" ]]; then
         IFACE="$(ip route show default 2>/dev/null | awk '/default/ {print $5; exit}')"

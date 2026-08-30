@@ -148,25 +148,69 @@ anonymous-mode status   # aktuellen Status anzeigen
      `ANONYMOUSMODE` / `ANONYMOUSMODE_FILTER`, keine bestehenden Regeln werden
      überschrieben), die TCP/DNS-Traffic transparent zu Tor umleiten und
      alles andere blocken (Leak-Schutz).
+   - **IPv6 wird komplett geblockt** (eigene `ANONYMOUSMODE_FILTER`-Chain in
+     `ip6tables`): Diese Tor-Instanz routet nur IPv4-Ziele um, es gibt also
+     keinen Tor-Gegenpart für v6-Verkehr. Statt ihn unbemerkt am Schutz
+     vorbeizulassen, wird er blockiert – lieber kein IPv6-Internet als ein
+     stiller Leak an der eigentlichen Anonymisierung vorbei.
+   - **Eingehende Verbindungen werden blockiert** (eigene `ANONYMOUSMODE_INPUT`-
+     Chain, IPv4 + IPv6, standardmäßig an, siehe `BLOCK_INBOUND` in
+     `anonymous-mode.conf`): schützt in offenen/öffentlichen Netzen (Café,
+     Hotel, Flughafen, ...) ohne Client-Isolation davor, dass andere Geräte
+     im selben Netz direkt gegen offene lokale Ports verbinden (SMB, ein
+     vergessener Dev-Server, Datei-/Druckerfreigabe, ...). Nur Loopback und
+     Antworten auf eigene ausgehende Verbindungen (ESTABLISHED/RELATED)
+     bleiben erlaubt.
    - Abschließende Verifikation über `check.torproject.org/api/ip`.
    - **Schlägt irgendein Schritt fehl, wird automatisch zurückgerollt**
-     (iptables entfernt, Tor gestoppt, MAC zurückgesetzt) und mit
-     Fehlermeldung abgebrochen – das System bleibt nie in einem halb
-     konfigurierten Zustand hängen.
+     (alle iptables/ip6tables-Regeln entfernt, Tor gestoppt, MAC
+     zurückgesetzt) und mit Fehlermeldung abgebrochen – das System bleibt
+     nie in einem halb konfigurierten Zustand hängen.
 2. GTK-Theme + Terminal-Farbschema wechseln.
 3. Neues Terminal-Fenster mit Dashboard (MAC, Tor-Exit-IP) öffnen.
 
-Beim Deaktivieren: iptables-Regeln entfernen, Tor-Instanz stoppen,
-`macchanger -p` (permanenter Hardware-MAC-Reset), Theme zurückstellen.
+Beim Deaktivieren: alle iptables-/ip6tables-Regeln entfernen, Tor-Instanz
+stoppen, `macchanger -p` (permanenter Hardware-MAC-Reset), Theme
+zurückstellen.
+
+## Sicherheit in öffentlichen Netzen (WLAN, Hotel, Flughafen, ...)
+
+Aktiv abgedeckt:
+
+- **MAC-Spoofing** – verhindert Tracking über mehrere Besuche/Sessions am
+  selben Access Point anhand der Hardware-Adresse.
+- **IPv6-Block** und **TCP/DNS-Transparent-Proxy zu Tor** – kein Verkehr
+  verlässt die Maschine unanonymisiert; was nicht über Tor läuft, wird
+  geblockt statt geleakt (gilt auch für UDP jenseits von DNS, z.B.
+  QUIC/HTTP3 oder WebRTC – Tor kann beliebiges UDP nicht transportieren,
+  entsprechende Verbindungen schlagen fehl statt zu leaken).
+- **Inbound-Lockdown** – kein anderes Gerät im selben (oft nicht
+  isolierten) öffentlichen Subnetz kann initiativ zu dir verbinden.
+- **mDNS/LLMNR/SSDP** (Multicast-Discovery, würde sonst Hostname/Geräte an
+  alle im selben Subnetz broadcasten) landet mangels passender ACCEPT-Regel
+  automatisch in der REJECT-Fallback-Regel der Filter-Chain – kein
+  zusätzlicher Code nötig, da fail-closed by design.
+
+Bewusst **nicht** automatisiert (zu system-/setup-spezifisch, um es
+gefahrlos automatisch zu ändern – manuell prüfen, falls relevant):
+
+- **DHCP-Hostname-Leak:** Viele DHCP-Clients senden den echten Hostnamen
+  (Option 12) an den Router des Cafés/Hotels, unabhängig vom MAC-Spoofing.
+  Bei NetworkManager z.B. `dhcp-send-hostname=false` in der Connection
+  oder ein neutraler `hostname` setzen.
+- **Lokale Discovery-/Freigabedienste:** `avahi-daemon`, `cups-browsed`,
+  Samba o.ä. laufen ggf. weiter und könnten auf Anfragen von anderen
+  Geräten im Netz antworten, auch wenn sie selbst nichts broadcasten.
+  Bei Bedarf für die Dauer von Anonymous Mode manuell stoppen.
 
 ## Hinweise
 
 - **WLAN:** MAC-Wechsel an einem verbundenen WLAN-Interface erzwingt einen
   Reconnect (kurzer Verbindungsabbruch ist normal).
 - **Andere Firewall-Tools:** Falls du zusätzlich `ufw`/`firewalld`
-  einsetzt, prüfe, ob deren Regeln mit der `OUTPUT`-Chain kollidieren.
-  Das Skript legt nur eigene, klar benannte Chains an und räumt sie beim
-  Deaktivieren wieder vollständig weg.
+  einsetzt, prüfe, ob deren Regeln mit den `OUTPUT`-/`INPUT`-Chains
+  kollidieren. Das Skript legt nur eigene, klar benannte Chains an und
+  räumt sie beim Deaktivieren wieder vollständig weg.
 - Das Setup routet ausschließlich den **eigenen** Traffic dieser Maschine
   über Tor (persönliche Anonymisierung/Testing) – es richtet keinen
   Tor-Exit-Relay ein und betrifft keine anderen Systeme.
