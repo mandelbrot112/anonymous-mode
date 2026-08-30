@@ -64,35 +64,3 @@ hm_read_net_status() {
         printf '{"state":"off","iface":"","mac":"","tor":false}'
     fi
 }
-
-# Fortschritts-Ticker während enable/disable läuft (siehe anonymous-mode-net).
-# Wird world-readable geschrieben, damit die User-CLI ihn ohne sudo lesen und
-# in den Ladebalken der Bar übersetzen kann.
-hm_write_progress() {
-    local percent="$1" label="$2"
-    install -d -m 755 "$RUN_DIR"
-    cat > "$RUN_DIR/progress.json" <<EOF
-{
-  "percent": $percent,
-  "label": "$label"
-}
-EOF
-    chmod 644 "$RUN_DIR/progress.json"
-}
-
-hm_read_progress() {
-    local f="${RUN_DIR:-/run/anonymous-mode}/progress.json"
-    if [[ -f "$f" ]]; then
-        cat "$f"
-    else
-        printf '{"percent":0,"label":""}'
-    fi
-}
-
-# Sofort-Refresh für Waybar (signal 8, siehe waybar/config-snippet.jsonc).
-# Wird sowohl von der User-CLI als auch (als root) vom Netzwerk-Helfer
-# aufgerufen, damit der Ladebalken bei jedem Fortschrittsschritt sofort
-# neu gezeichnet wird statt auf "interval" zu warten.
-hm_notify_bar() {
-    command -v pkill &>/dev/null && pkill -RTMIN+8 waybar 2>/dev/null || true
-}

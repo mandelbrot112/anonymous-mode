@@ -44,7 +44,6 @@ net_rollback() {
     [[ $TOR_STARTED -eq 1 ]] && stop_tor
     [[ $MAC_CHANGED -eq 1 ]] && restore_mac
     hm_write_net_status "off" "" "false"
-    hm_notify_bar
     hm_die "Aktivierung fehlgeschlagen und zurückgerollt: $msg"
 }
 
@@ -93,8 +92,7 @@ start_tor() {
             return 0
         fi
         done_tries=$(( total - tries ))
-        hm_write_progress $(( 25 + done_tries * 40 / total )) "Tor-Bootstrap läuft ($done_tries/$total)..."
-        hm_notify_bar
+        hm_log "Tor-Bootstrap läuft ($done_tries/$total)..."
         sleep 2
     done
     return 1
@@ -154,20 +152,16 @@ net_enable() {
 
     trap 'net_rollback "unerwarteter Fehler"' ERR
 
-    hm_write_progress 5 "Ändere MAC-Adresse..."
-    hm_notify_bar
+    hm_log "Ändere MAC-Adresse..."
     spoof_mac
 
-    hm_write_progress 25 "Starte Tor..."
-    hm_notify_bar
+    hm_log "Starte Tor..."
     start_tor || net_rollback "Tor-Bootstrap fehlgeschlagen (Timeout)"
 
-    hm_write_progress 70 "Setze iptables-Regeln..."
-    hm_notify_bar
+    hm_log "Setze iptables-Regeln..."
     apply_iptables_rules
 
-    hm_write_progress 90 "Verifiziere Tor-Routing..."
-    hm_notify_bar
+    hm_log "Verifiziere Tor-Routing..."
     # Nach dem Umbiegen des Traffics erneut verifizieren, dass wirklich
     # alles über Tor läuft, bevor wir Erfolg melden.
     if ! curl --max-time 8 -s https://check.torproject.org/api/ip 2>/dev/null | grep -q '"IsTor":true'; then
@@ -177,29 +171,22 @@ net_enable() {
     trap - ERR
     local mac
     mac="$(cat /sys/class/net/"$IFACE"/address)"
-    hm_write_progress 100 "aktiv"
     hm_write_net_status "on" "$mac" "true"
-    hm_notify_bar
     hm_log "Anonymous Mode aktiviert (Interface=$IFACE, MAC=$mac)"
 }
 
 net_disable() {
     trap - ERR
-    hm_write_progress 10 "Entferne iptables-Regeln..."
-    hm_notify_bar
+    hm_log "Entferne iptables-Regeln..."
     [[ -f "$APPLIED_FLAG" ]] && remove_iptables_rules
 
-    hm_write_progress 40 "Stoppe Tor..."
-    hm_notify_bar
+    hm_log "Stoppe Tor..."
     stop_tor
 
-    hm_write_progress 75 "Setze MAC-Adresse zurück..."
-    hm_notify_bar
+    hm_log "Setze MAC-Adresse zurück..."
     restore_mac
 
-    hm_write_progress 100 "inaktiv"
     hm_write_net_status "off" "" "false"
-    hm_notify_bar
     hm_log "Anonymous Mode deaktiviert"
 }
 

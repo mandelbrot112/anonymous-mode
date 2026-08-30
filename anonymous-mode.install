@@ -3,7 +3,7 @@ post_install() {
 ==> Anonymous Mode installiert. Manuelle Schritte (bewusst nicht automatisch,
 ==> siehe README für Details):
 ==>
-==> 1. sudoers einrichten (für passwortlosen Bar-Button-Klick):
+==> 1. sudoers einrichten (für passwortlosen CLI-Aufruf):
 ==>      sudo visudo -f /etc/sudoers.d/anonymous-mode
 ==>    Inhalt aus /usr/share/doc/anonymous-mode/sudoers.d/anonymous-mode einfügen,
 ==>    ggf. %wheel durch deinen Benutzernamen ersetzen.
@@ -15,9 +15,6 @@ post_install() {
 ==>      cp /usr/share/anonymous-mode/themes/*.toml ~/.config/alacritty/themes/
 ==>    und in ~/.config/alacritty/alacritty.toml ganz oben ergänzen:
 ==>      import = ["~/.config/alacritty/theme.toml"]
-==>
-==> 4. Bar-Snippet aus /usr/share/doc/anonymous-mode/{waybar,polybar}/ in deine
-==>    Bar-Config übernehmen.
 ==>
 ==> Vollständige Doku: /usr/share/doc/anonymous-mode/README.md
 EOF

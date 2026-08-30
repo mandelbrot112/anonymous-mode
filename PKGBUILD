@@ -2,7 +2,7 @@
 pkgname=anonymous-mode
 pkgver=1.0.0
 pkgrel=1
-pkgdesc="Waybar/Polybar-Toggle für MAC-Spoofing, isoliertes Tor-Routing und Theme-Switch auf Arch Linux"
+pkgdesc="Terminal-Toggle für MAC-Spoofing, isoliertes Tor-Routing und Theme-Switch auf Arch Linux"
 arch=('any')
 url="https://github.com/mandelbrot112/anonymous-mode"
 license=('MIT')
@@ -38,8 +38,5 @@ package() {
     # siehe anonymous-mode.install / README für den manuellen visudo-Schritt.
     install -Dm644 etc/sudoers.d/anonymous-mode "$pkgdir/usr/share/doc/anonymous-mode/sudoers.d/anonymous-mode"
 
-    install -Dm644 waybar/config-snippet.jsonc  "$pkgdir/usr/share/doc/anonymous-mode/waybar/config-snippet.jsonc"
-    install -Dm644 waybar/style-snippet.css     "$pkgdir/usr/share/doc/anonymous-mode/waybar/style-snippet.css"
-    install -Dm644 polybar/module-snippet.ini   "$pkgdir/usr/share/doc/anonymous-mode/polybar/module-snippet.ini"
     install -Dm644 README.md                    "$pkgdir/usr/share/doc/anonymous-mode/README.md"
 }

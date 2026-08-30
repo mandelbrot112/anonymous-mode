@@ -39,5 +39,3 @@ echo "       mkdir -p ~/.config/alacritty/themes"
 echo "       cp $SRC/themes/*.toml ~/.config/alacritty/themes/"
 echo "     und in ~/.config/alacritty/alacritty.toml ganz oben ergänzen:"
 echo '       import = ["~/.config/alacritty/theme.toml"]'
-echo
-echo "  4. Bar-Snippet aus waybar/ bzw. polybar/ in deine Bar-Config übernehmen."

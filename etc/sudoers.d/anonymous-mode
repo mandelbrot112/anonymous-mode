@@ -2,7 +2,7 @@
 #
 # Erlaubt dem angegebenen Benutzer/der angegebenen Gruppe, die beiden
 # root-Aktionen des Anonymous-Mode-Netzwerk-Helfers OHNE Passwort auszuführen,
-# damit ein Klick auf den Bar-Button nicht nach einem Passwort fragt.
+# damit `anonymous-mode on/off/toggle` nicht nach einem Passwort fragt.
 #
 # WICHTIG (Sicherheit):
 #   - Es werden exakt zwei Kommandos ohne Argument-Wildcards freigegeben.

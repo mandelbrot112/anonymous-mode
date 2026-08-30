@@ -1,12 +1,12 @@
 # Anonymous Mode – Toggle für Arch Linux
 
-Modulares Bash-Toolkit für einen "Anonymous Mode"-Button in Waybar/Polybar:
+Modulares Bash-Toolkit für einen "Anonymous Mode"-Terminalbefehl:
 MAC-Spoofing, transparentes Tor-Routing, Theme-Switch und ein
 Dashboard-Terminal.
 
 ## Architektur
 
-- `anonymous-mode` (User-CLI, `/usr/bin/`) – Toggle, Bar-Status-Output,
+- `anonymous-mode` (User-CLI, `/usr/bin/`) – Toggle, Status-Output,
   Theme-Switch, öffnet das Dashboard-Terminal. Läuft als normaler Nutzer.
 - `anonymous-mode-net` (root-Helfer, `/usr/bin/`) – MAC-Spoofing,
   eigene Tor-Instanz, iptables-Transparent-Proxy. Wird ausschließlich über
@@ -21,8 +21,8 @@ MAC-Spoofing und iptables root brauchen. Die sudoers-Regel gibt daher
 **nur** die zwei exakten root-Kommandos frei, nichts Generisches.
 
 Status wird über `/run/anonymous-mode/status.json` (root-geschrieben,
-world-readable) transportiert, damit die Bar den Status alle paar Sekunden
-abfragen kann, ohne selbst root-Rechte oder sudo-Prompts auszulösen.
+world-readable) transportiert, damit `anonymous-mode status` ihn ohne
+eigene root-Rechte oder sudo-Prompts auslesen kann.
 
 ## Benötigte Pakete (Arch Linux)
 
@@ -80,7 +80,7 @@ einem Update nicht überschrieben (Paketweg: via pacmans `backup=()`
 → `.pacnew`; `install.sh`: expliziter Check). Nach der Installation
 in jedem Fall manuell:
 
-### 1. sudoers einrichten (für den passwortlosen Button-Klick)
+### 1. sudoers einrichten (für den passwortlosen CLI-Aufruf)
 
 ```bash
 sudo visudo -f /etc/sudoers.d/anonymous-mode
@@ -128,23 +128,13 @@ import = ["~/.config/alacritty/theme.toml"]
 Für Kitty: analoges Vorgehen über `~/.config/kitty/themes/{anonymous,normal}.conf`
 und aktiviertes Remote-Control (`allow_remote_control yes` in `kitty.conf`).
 
-### 4. Bar-Button einrichten
-
-**Waybar** – Snippet aus `waybar/config-snippet.jsonc` in
-`~/.config/waybar/config` unter `modules-right` (o.ä.) einhängen, Styles
-aus `waybar/style-snippet.css` übernehmen, Waybar neu laden.
-
-**Polybar** – Snippet aus `polybar/module-snippet.ini` in deine
-`config.ini` übernehmen und das Modul in `modules-right` eintragen.
-
 ## Nutzung
 
 ```bash
 anonymous-mode on       # aktivieren
 anonymous-mode off      # deaktivieren
-anonymous-mode toggle   # das, was der Bar-Button aufruft
-anonymous-mode status waybar   # JSON für Waybar
-anonymous-mode status polybar  # Pango-formatierter Text für Polybar
+anonymous-mode toggle   # umschalten
+anonymous-mode status   # aktuellen Status anzeigen
 ```
 
 ## Was beim Aktivieren passiert
