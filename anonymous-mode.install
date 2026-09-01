@@ -8,13 +8,7 @@ post_install() {
 ==>    Inhalt aus /usr/share/doc/anonymous-mode/sudoers.d/anonymous-mode einfügen,
 ==>    ggf. %wheel durch deinen Benutzernamen ersetzen.
 ==>
-==> 2. /etc/anonymous-mode/anonymous-mode.conf prüfen/anpassen (IFACE, TERMINAL, ...).
-==>
-==> 3. Terminal-Theme einrichten, z.B. für Alacritty:
-==>      mkdir -p ~/.config/alacritty/themes
-==>      cp /usr/share/anonymous-mode/themes/*.toml ~/.config/alacritty/themes/
-==>    und in ~/.config/alacritty/alacritty.toml ganz oben ergänzen:
-==>      import = ["~/.config/alacritty/theme.toml"]
+==> 2. /etc/anonymous-mode/anonymous-mode.conf prüfen/anpassen (IFACE, ...).
 ==>
 ==> Vollständige Doku: /usr/share/doc/anonymous-mode/README.md
 EOF

@@ -20,10 +20,18 @@ hm_load_config
 
 [[ $EUID -eq 0 ]] || hm_die "muss als root laufen (via sudo)"
 
-for bin in ip macchanger iptables curl; do
-    command -v "$bin" &>/dev/null || hm_die "benötigtes Programm '$bin' ist nicht installiert"
+declare -A REQUIRED_BINS=(
+    [ip]="iproute2 iproute2 iproute iproute2"
+    [macchanger]="macchanger macchanger macchanger macchanger"
+    [iptables]="iptables iptables iptables iptables"
+    [curl]="curl curl curl curl"
+)
+for bin in "${!REQUIRED_BINS[@]}"; do
+    command -v "$bin" &>/dev/null || \
+        hm_die "benötigtes Programm '$bin' ist nicht installiert (z.B. $(hm_install_hint ${REQUIRED_BINS[$bin]}))"
 done
-id tor &>/dev/null || hm_die "Systembenutzer 'tor' fehlt (Paket 'tor' installiert?)"
+id tor &>/dev/null || \
+    hm_die "Systembenutzer 'tor' fehlt (z.B. $(hm_install_hint tor tor tor tor) installieren)"
 
 # ip6tables ist Teil desselben Arch-Pakets wie iptables, muss aber nicht
 # zwingend funktionieren (z.B. IPv6 im Kernel deaktiviert). Fehlt es oder

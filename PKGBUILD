@@ -1,18 +1,12 @@
 # Maintainer: mandelbrot112
 pkgname=anonymous-mode
-pkgver=1.0.0
+pkgver=1.1.0
 pkgrel=1
-pkgdesc="Terminal-Toggle für MAC-Spoofing, isoliertes Tor-Routing und Theme-Switch auf Arch Linux"
+pkgdesc="Terminal-Toggle für MAC-Spoofing und isoliertes Tor-Routing"
 arch=('any')
 url="https://github.com/mandelbrot112/anonymous-mode"
 license=('MIT')
-depends=('bash' 'iptables' 'macchanger' 'tor' 'curl')
-optdepends=(
-    'alacritty: Terminal-Emulator für das Anonymous-Mode-Dashboard (Standard)'
-    'kitty: alternativer Terminal-Emulator'
-    'figlet: hübschere Dashboard-Banner'
-    'cmatrix: Matrix-Rain-Intro im Dashboard'
-)
+depends=('bash' 'iproute2' 'iptables' 'macchanger' 'tor' 'curl')
 backup=('etc/anonymous-mode/anonymous-mode.conf')
 install=anonymous-mode.install
 source=()
@@ -27,10 +21,6 @@ package() {
     install -Dm644 usr/lib/anonymous-mode/common.sh      "$pkgdir/usr/lib/anonymous-mode/common.sh"
     install -Dm755 usr/bin/anonymous-mode                "$pkgdir/usr/bin/anonymous-mode"
     install -Dm755 usr/bin/anonymous-mode-net            "$pkgdir/usr/bin/anonymous-mode-net"
-    install -Dm755 usr/share/anonymous-mode/dashboard.sh "$pkgdir/usr/share/anonymous-mode/dashboard.sh"
-
-    install -Dm644 themes/anonymous.toml "$pkgdir/usr/share/anonymous-mode/themes/anonymous.toml"
-    install -Dm644 themes/normal.toml "$pkgdir/usr/share/anonymous-mode/themes/normal.toml"
 
     # Sudoers-Regel bewusst NICHT direkt nach /etc/sudoers.d installieren
     # (passwortloser root-Zugriff sollte nie stillschweigend durch ein

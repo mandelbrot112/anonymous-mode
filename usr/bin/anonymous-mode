@@ -1,8 +1,7 @@
 #!/usr/bin/env bash
 # /usr/bin/anonymous-mode
 #
-# Nutzer-CLI für anonymous-mode: Toggle, Statusausgabe, Theme-Switch
-# (GTK + Terminal) und Start des Dashboard-Terminals.
+# Nutzer-CLI für anonymous-mode: Toggle und Statusausgabe.
 # Netzwerkkritische Schritte (MAC-Spoofing, Tor/iptables) werden über
 # `sudo anonymous-mode-net` an das root-Helferskript delegiert
 # (siehe /etc/sudoers.d/anonymous-mode für die passwortlose Freigabe).
@@ -13,7 +12,6 @@ set -euo pipefail
 hm_load_config
 
 NET_HELPER="/usr/bin/anonymous-mode-net"
-DASHBOARD="/usr/share/anonymous-mode/dashboard.sh"
 
 current_state() {
     local json
@@ -25,40 +23,6 @@ current_state() {
     fi
 }
 
-apply_theme() {
-    local mode="$1"  # anonymous | normal
-    local gtk_theme="$GTK_THEME_NORMAL"
-    [[ "$mode" == anonymous ]] && gtk_theme="$GTK_THEME_ANONYMOUS"
-
-    if command -v gsettings &>/dev/null; then
-        gsettings set org.gnome.desktop.interface gtk-theme "$gtk_theme" 2>/dev/null || true
-    fi
-
-    case "$TERMINAL" in
-        alacritty)
-            local theme_file="$ALACRITTY_CFG_DIR/themes/${mode}.toml"
-            local target="$ALACRITTY_CFG_DIR/theme.toml"
-            if [[ -f "$theme_file" ]]; then
-                cp -f "$theme_file" "$target"
-            fi
-            ;;
-        kitty)
-            local theme_file="$HOME/.config/kitty/themes/${mode}.conf"
-            if [[ -f "$theme_file" ]] && command -v kitty &>/dev/null; then
-                kitty @ set-colors --all --configure-all "$theme_file" 2>/dev/null || true
-            fi
-            ;;
-    esac
-}
-
-launch_dashboard() {
-    case "$TERMINAL" in
-        alacritty) setsid alacritty -e "$DASHBOARD" >/dev/null 2>&1 & disown ;;
-        kitty)     setsid kitty -e "$DASHBOARD" >/dev/null 2>&1 & disown ;;
-        *) hm_log "Unbekanntes TERMINAL='$TERMINAL', überspringe Dashboard-Fenster" ;;
-    esac
-}
-
 cmd_on() {
     if [[ "$(current_state)" == "on" ]]; then
         hm_log "bereits aktiv"
@@ -66,8 +30,7 @@ cmd_on() {
     fi
     hm_log "aktiviere anonymous-mode..."
     sudo "$NET_HELPER" enable
-    apply_theme anonymous
-    launch_dashboard
+    cmd_status
 }
 
 cmd_off() {
@@ -77,7 +40,6 @@ cmd_off() {
     fi
     hm_log "deaktiviere anonymous-mode..."
     sudo "$NET_HELPER" disable
-    apply_theme normal
 }
 
 cmd_toggle() {

@@ -1,9 +1,0 @@
-# ~/.config/alacritty/themes/normal.toml
-#
-# Platzhalter für dein normales Farbschema. Diese Datei wird beim
-# Deaktivieren von anonymous-mode nach ~/.config/alacritty/theme.toml kopiert.
-#
-# WICHTIG: Ersetze diese Datei einmalig mit deinem aktuellen Farbschema,
-# z.B. indem du den [colors]-Block aus deiner bisherigen alacritty.toml
-# hierher kopierst. Bleibt die Datei leer, verwendet Alacritty die
-# Standardfarben (kein Fehler, aber evtl. nicht dein gewohntes Theme).

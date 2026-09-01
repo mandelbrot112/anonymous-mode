@@ -1,39 +1,65 @@
-# anonymous-mode – Toggle für Arch Linux
+# anonymous-mode – Terminal-Toggle für MAC-Spoofing & isoliertes Tor-Routing
 
-Modulares Bash-Toolkit für einen "anonymous-mode"-Terminalbefehl:
-MAC-Spoofing, transparentes Tor-Routing, Theme-Switch und ein
-Dashboard-Terminal.
+Schlankes Bash-Toolkit für einen "anonymous-mode"-Terminalbefehl:
+MAC-Spoofing und transparentes Tor-Routing mit automatischem Leak-Schutz
+(IPv6-Block, Inbound-Lockdown). Läuft auf Arch Linux, Debian/Ubuntu,
+Fedora und openSUSE (siehe [Distributionen](#distributionen)).
 
 ## Architektur
 
-- `anonymous-mode` (User-CLI, `/usr/bin/`) – Toggle, Status-Output,
-  Theme-Switch, öffnet das Dashboard-Terminal. Läuft als normaler Nutzer.
+- `anonymous-mode` (User-CLI, `/usr/bin/`) – Toggle und Status-Output.
+  Läuft als normaler Nutzer.
 - `anonymous-mode-net` (root-Helfer, `/usr/bin/`) – MAC-Spoofing,
   eigene Tor-Instanz, iptables-Transparent-Proxy. Wird ausschließlich über
   `sudo` mit genau zwei fest definierten Kommandos (`enable`/`disable`,
   keine Argumente) aus `anonymous-mode` heraus aufgerufen.
-- `common.sh` – gemeinsame Config-/Status-Funktionen.
-- `dashboard.sh` – läuft im neu geöffneten Terminal, zeigt MAC/Tor-Status/IP.
+- `common.sh` – gemeinsame Config-/Status-/Distro-Erkennungsfunktionen.
 
-Diese Trennung ist bewusst: GTK-/Terminal-Theme muss in der Session des
-Nutzers laufen (root-`gsettings` hätte keine Wirkung), während
-MAC-Spoofing und iptables root brauchen. Die sudoers-Regel gibt daher
+Diese Trennung ist bewusst: Nur MAC-Spoofing und iptables brauchen root,
+alles andere läuft als normaler Nutzer. Die sudoers-Regel gibt daher
 **nur** die zwei exakten root-Kommandos frei, nichts Generisches.
 
 Status wird über `/run/anonymous-mode/status.json` (root-geschrieben,
 world-readable) transportiert, damit `anonymous-mode status` ihn ohne
 eigene root-Rechte oder sudo-Prompts auslesen kann.
 
-## Benötigte Pakete (Arch Linux)
+## Distributionen
+
+Das Toolkit basiert auf POSIX-Bash und Standardwerkzeugen (`iproute2`,
+`iptables`, `macchanger`, `tor`, `curl`) und ist nicht an Arch Linux
+gebunden. `install.sh` erkennt beim Ausführen automatisch den
+Paketmanager (`pacman`, `apt`, `dnf`, `zypper`) und schlägt den
+passenden Installationsbefehl vor, falls Abhängigkeiten fehlen.
+
+Getestet/unterstützt:
+
+- **Arch Linux** – zusätzlich als eigenes Paket über `PKGBUILD` (siehe
+  Installation A).
+- **Debian / Ubuntu**
+- **Fedora**
+- **openSUSE**
+
+Hinweis für nftables-basierte Distros (z.B. Fedora, neuere Debian/Ubuntu):
+Das Paket `iptables` stellt dort in der Regel eine `iptables-nft`-
+Kompatibilitätsschicht bereit, über die die von `anonymous-mode-net`
+gesetzten Regeln normal funktionieren. Auf Systemen ganz ohne
+`iptables`-Kompatibilität (reines `nft`) funktioniert das Skript aktuell
+nicht.
+
+## Benötigte Pakete
 
 ```bash
-sudo pacman -S iptables macchanger tor curl alacritty
-# optional, für hübschere Dashboard-Banner:
-sudo pacman -S figlet
-# optional, für den Matrix-Rain-Intro im Dashboard:
-sudo pacman -S cmatrix
-# falls du Kitty statt Alacritty nutzt:
-sudo pacman -S kitty
+# Arch Linux
+sudo pacman -S iptables macchanger tor curl iproute2
+
+# Debian / Ubuntu
+sudo apt install iptables macchanger tor curl iproute2
+
+# Fedora
+sudo dnf install iptables macchanger tor curl iproute
+
+# openSUSE
+sudo zypper install iptables macchanger tor curl iproute2
 ```
 
 `tor` legt beim Installieren automatisch den Systembenutzer `tor` an, der
@@ -41,6 +67,9 @@ für den Transparent-Proxy gebraucht wird. Der System-`tor.service` muss
 dafür **nicht** aktiviert sein – anonymous-mode startet eine eigene, isolierte
 Tor-Instanz (`torrc.anonymousmode`), die nichts an einer evtl. vorhandenen
 Tor-Browser-Installation ändert.
+
+`install.sh` prüft diese Abhängigkeiten beim Ausführen ebenfalls und
+weist mit dem passenden Befehl darauf hin, falls etwas fehlt.
 
 ## Installation
 
@@ -58,7 +87,7 @@ Baut ein lokales Paket aus dem `PKGBUILD` und installiert es über
 `pacman` – Dateien landen unter pacmans Kontrolle, `anonymous-mode -Qi`
 zeigt Version/Dateiliste, `pacman -R anonymous-mode` entfernt alles wieder.
 
-### B) Ein-Zeiler ohne Paketverwaltung
+### B) Ein-Zeiler ohne Paketverwaltung (jede Distribution)
 
 ```bash
 curl -fsSL https://raw.githubusercontent.com/mandelbrot112/anonymous-mode/main/install-remote.sh | bash
@@ -66,7 +95,8 @@ curl -fsSL https://raw.githubusercontent.com/mandelbrot112/anonymous-mode/main/i
 
 Lädt das Repo per `git clone` in ein Temp-Verzeichnis und führt danach
 `install.sh` mit `sudo` aus. Kein pacman-Tracking, dafür ohne
-`makepkg`/Build-Schritt.
+`makepkg`/Build-Schritt – funktioniert auf jeder Distribution mit `bash`
+und `git`.
 
 ### C) Manuell aus einem bereits geklonten Repo
 
@@ -88,9 +118,10 @@ sudo visudo -f /etc/sudoers.d/anonymous-mode
 
 Inhalt aus `etc/sudoers.d/anonymous-mode` (Paketweg A:
 `/usr/share/doc/anonymous-mode/sudoers.d/anonymous-mode`) einfügen. Standardmäßig ist die
-Gruppe `%wheel` freigegeben (Arch-Standard für Admin-Nutzer) – falls du
-einen anderen Benutzer/Gruppe willst, die Zeile entsprechend anpassen,
-z.B.:
+Gruppe `%wheel` freigegeben (Arch-Standard für Admin-Nutzer; auf
+Debian/Ubuntu/Fedora ggf. `%sudo` bzw. `%wheel` je nach Distro-Standard) –
+falls du einen anderen Benutzer/Gruppe willst, die Zeile entsprechend
+anpassen, z.B.:
 
 ```
 deinbenutzer ALL=(root) NOPASSWD: ANONYMOUSMODE_CMDS
@@ -101,32 +132,7 @@ deinbenutzer ALL=(root) NOPASSWD: ANONYMOUSMODE_CMDS
 ### 2. Konfiguration prüfen
 
 `/etc/anonymous-mode/anonymous-mode.conf` öffnen und mindestens `IFACE`
-(oder `"auto"` belassen) und `TERMINAL` (`alacritty`/`kitty`) kontrollieren.
-
-### 3. Terminal-Theme einrichten (Alacritty-Beispiel)
-
-```bash
-mkdir -p ~/.config/alacritty/themes
-cp themes/*.toml ~/.config/alacritty/themes/
-```
-
-**Wichtig:** `themes/normal.toml` ist ein Platzhalter – trage dort dein
-aktuelles `[colors]`-Schema ein (z.B. aus deiner bisherigen
-`alacritty.toml` kopieren), bevor du anonymous-mode zum ersten Mal
-deaktivierst.
-
-In `~/.config/alacritty/alacritty.toml` ganz oben ergänzen:
-
-```toml
-import = ["~/.config/alacritty/theme.toml"]
-```
-
-`anonymous-mode` kopiert dann bei jedem Toggle `themes/anonymous.toml` bzw.
-`themes/normal.toml` nach `theme.toml` – Alacritty lädt das dank
-`live_config_reload` automatisch neu, auch in bereits offenen Fenstern.
-
-Für Kitty: analoges Vorgehen über `~/.config/kitty/themes/{anonymous,normal}.conf`
-und aktiviertes Remote-Control (`allow_remote_control yes` in `kitty.conf`).
+(oder `"auto"` belassen) kontrollieren.
 
 ## Nutzung
 
@@ -136,6 +142,10 @@ anonymous-mode off      # deaktivieren
 anonymous-mode toggle   # umschalten
 anonymous-mode status   # aktuellen Status anzeigen
 ```
+
+`anonymous-mode on` zeigt nach erfolgreicher Aktivierung automatisch den
+aktuellen Status (Interface, gespoofte MAC) im selben Terminal an –
+es öffnet sich kein zusätzliches Fenster.
 
 ## Was beim Aktivieren passiert
 
@@ -166,12 +176,10 @@ anonymous-mode status   # aktuellen Status anzeigen
      (alle iptables/ip6tables-Regeln entfernt, Tor gestoppt, MAC
      zurückgesetzt) und mit Fehlermeldung abgebrochen – das System bleibt
      nie in einem halb konfigurierten Zustand hängen.
-2. GTK-Theme + Terminal-Farbschema wechseln.
-3. Neues Terminal-Fenster mit Dashboard (MAC, Tor-Exit-IP) öffnen.
+2. `anonymous-mode` zeigt den neuen Status (Interface, MAC) im Terminal an.
 
 Beim Deaktivieren: alle iptables-/ip6tables-Regeln entfernen, Tor-Instanz
-stoppen, `macchanger -p` (permanenter Hardware-MAC-Reset), Theme
-zurückstellen.
+stoppen, `macchanger -p` (permanenter Hardware-MAC-Reset).
 
 ## Sicherheit in öffentlichen Netzen (WLAN, Hotel, Flughafen, ...)
 
@@ -214,3 +222,11 @@ gefahrlos automatisch zu ändern – manuell prüfen, falls relevant):
 - Das Setup routet ausschließlich den **eigenen** Traffic dieser Maschine
   über Tor (persönliche Anonymisierung/Testing) – es richtet keinen
   Tor-Exit-Relay ein und betrifft keine anderen Systeme.
+
+## Changelog
+
+- **1.1.0** – Theme-Switch (GTK/Terminal) und das automatisch aufpoppende
+  Dashboard-Terminal entfernt (`anonymous-mode on` zeigt den Status
+  stattdessen direkt im aufrufenden Terminal); `install.sh` erkennt jetzt
+  den Paketmanager der Distribution und unterstützt neben Arch Linux auch
+  Debian/Ubuntu, Fedora und openSUSE.

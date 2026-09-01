@@ -18,12 +18,8 @@ hm_load_config() {
     : "${TOR_SOCKS_PORT:=9050}"
     : "${TOR_TRANS_PORT:=9040}"
     : "${TOR_DNS_PORT:=5353}"
-    : "${TERMINAL:=alacritty}"
     : "${STATE_DIR:=/var/lib/anonymous-mode}"
     : "${RUN_DIR:=/run/anonymous-mode}"
-    : "${GTK_THEME_ANONYMOUS:=Adwaita-dark}"
-    : "${GTK_THEME_NORMAL:=Adwaita}"
-    : "${ALACRITTY_CFG_DIR:=$HOME/.config/alacritty}"
     : "${BLOCK_INBOUND:=1}"
 
     if [[ "$IFACE" == "auto" ]]; then
@@ -64,4 +60,30 @@ hm_read_net_status() {
     else
         printf '{"state":"off","iface":"","mac":"","tor":false}'
     fi
+}
+
+# Erkennt den Paketmanager der laufenden Distribution, um in
+# Installations-/Fehlermeldungen den richtigen Installationsbefehl
+# vorschlagen zu können (Arch/Debian/Ubuntu/Fedora/openSUSE, ...).
+hm_detect_pkgmgr() {
+    if command -v pacman &>/dev/null; then echo pacman
+    elif command -v apt-get &>/dev/null; then echo apt
+    elif command -v dnf &>/dev/null; then echo dnf
+    elif command -v zypper &>/dev/null; then echo zypper
+    else echo unknown
+    fi
+}
+
+# Gibt einen distro-passenden Installationsbefehl für ein oder mehrere
+# Pakete zurück (Paketnamen der jeweiligen Distro als Argumente, in der
+# Reihenfolge pacman apt dnf zypper).
+hm_install_hint() {
+    local pkgs_pacman="$1" pkgs_apt="$2" pkgs_dnf="$3" pkgs_zypper="$4"
+    case "$(hm_detect_pkgmgr)" in
+        pacman) echo "sudo pacman -S $pkgs_pacman" ;;
+        apt)    echo "sudo apt install $pkgs_apt" ;;
+        dnf)    echo "sudo dnf install $pkgs_dnf" ;;
+        zypper) echo "sudo zypper install $pkgs_zypper" ;;
+        *)      echo "installiere über den Paketmanager deiner Distribution: $pkgs_pacman" ;;
+    esac
 }
